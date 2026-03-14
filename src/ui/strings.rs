@@ -1,3 +1,5 @@
+use const_format::concatcp;
+
 pub const OX_BY_RUST_TEXT: &str = "OX by Rust";
 
 pub const ESC_TEXT: &str = "ESC";
@@ -25,3 +27,25 @@ pub const DOWN_LEVEL_TEXT: &str = " - down level";
 pub const MOVE_CURSOR_TEXT: &str = "Move cursor";
 pub const ARROW_UP_TEXT: &str = "^";
 pub const ARROWS_LEFT_RIGHT_TEXT: &str = "<- | ->";
+
+pub const PLAYER1_TEXT: &str = "Player 1";
+pub const PLAYER2_TEXT: &str = "Player 2";
+pub const GAMES_COUNT_WITH_SEP_TEXT: &str = "Games count: ";
+pub const PLAYER1_WITH_SEP_TEXT: &str = concatcp!(PLAYER1_TEXT, ": ");
+pub const PLAYER2_WITH_SEP_TEXT: &str = concatcp!(PLAYER2_TEXT, ": ");
+pub const PLAYER1_STEP_TEXT: &str = concatcp!(PLAYER1_MARKER, " -> ", PLAYER1_TEXT);
+pub const PLAYER2_STEP_TEXT: &str = concatcp!(PLAYER2_MARKER, " -> ", PLAYER2_TEXT);
+
+pub const PLAYER1_MARKER: &str = "O";
+pub const PLAYER2_MARKER: &str = "X";
+pub const HR_LINE: &str = "═";
+pub const VR_LINE: &str = "║";
+pub const CR_LINE: &str = "╬";
+
+pub const GAME_FIELD: [&str; 5] = [
+    concatcp!(" ", VR_LINE, " ", VR_LINE, " "),
+    concatcp!(HR_LINE, CR_LINE, HR_LINE, CR_LINE, HR_LINE),
+    concatcp!(" ", VR_LINE, " ", VR_LINE, " "),
+    concatcp!(HR_LINE, CR_LINE, HR_LINE, CR_LINE, HR_LINE),
+    concatcp!(" ", VR_LINE, " ", VR_LINE, " "),
+];
