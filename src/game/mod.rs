@@ -138,8 +138,54 @@ impl Game {
         Ok(())
     }
 
-    fn step_ai(&self) -> Result<(), Box<dyn Error>> {
+    fn step_ai(&mut self) -> Result<(), Box<dyn Error>> {
+        let random_value: usize = rand::rng().random_range(0..100);
+        let hard_level_value= self.hard_level as usize;
+        let is_ai_random_step = hard_level_value < random_value;
+        let col: u16;
+        let row: u16;
+
+        if is_ai_random_step {
+            (col, row) = self.step_ai_dummy();
+        } else {
+            (col, row) = self.step_ai_smart();
+        }
+
+        let cell = (row * 3 + col) as usize;
+        self.game_field[cell] = GameFieldState::Player2; 
+        self.ui.mark_ai_step(col, row)?;
+
         Ok(())
+    }
+
+    fn step_ai_dummy(&mut self) -> (u16, u16) {
+        let mut rng = rand::rng();
+        let mut col: usize;
+        let mut row: usize;
+
+        loop {
+            col = rng.random_range(0..3);
+            row = rng.random_range(0..3);
+            
+            if self.game_field[row * 3 + col] == GameFieldState::Empty {
+                return (col as u16, row as u16);
+            }
+        }
+    }
+
+    fn step_ai_smart(&mut self) -> (u16, u16) {
+        let mut rng = rand::rng();
+        let mut col: usize;
+        let mut row: usize;
+
+        loop {
+            col = rng.random_range(0..3);
+            row = rng.random_range(0..3);
+            
+            if self.game_field[row * 3 + col] == GameFieldState::Empty {
+                return (col as u16, row as u16);
+            }
+        }
     }
 
     fn step_human(&mut self) -> Result<StepHumanState, Box<dyn Error>> {
@@ -206,7 +252,7 @@ impl Game {
     }
 
     fn inc_hard_level(&mut self) -> bool {
-        let is_need_reset = self.hard_level == HardLevel::Hard;
+        let is_need_reset = self.hard_level != HardLevel::Hard;
 
         self.hard_level = match self.hard_level {
             HardLevel::Easy => HardLevel::Normal,
@@ -218,7 +264,7 @@ impl Game {
     }
 
     fn dec_hard_level(&mut self) -> bool {
-        let is_need_reset = self.hard_level == HardLevel::Easy;
+        let is_need_reset = self.hard_level != HardLevel::Easy;
 
         self.hard_level = match self.hard_level {
             HardLevel::Easy => HardLevel::Easy,

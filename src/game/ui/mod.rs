@@ -264,7 +264,7 @@ impl UI {
         Ok(())
     }
 
-    fn mark_ai_step(
+    pub fn mark_ai_step(
         &mut self, 
         col: u16, 
         row: u16, 

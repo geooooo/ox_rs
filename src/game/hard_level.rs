@@ -2,9 +2,9 @@ use super::ui;
 
 #[derive(Copy, Clone, Eq, PartialEq)]
 pub enum HardLevel {
-    Easy,
-    Normal,
-    Hard,
+    Easy = 75,
+    Normal = 50,
+    Hard = 15,
 }
 
 impl Into<&str> for HardLevel {
