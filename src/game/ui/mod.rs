@@ -5,18 +5,15 @@ mod bounds;
 
 use std::io;
 use std::error::Error;
-
 use const_format::concatcp;
 use crossterm::{
     terminal,
     cursor,
-    event,
     style::{
         self,
         Stylize,
     },
 };
-
 use bounds::Bounds;
 use super::keyboard;
 pub use point::Point;
@@ -73,7 +70,6 @@ impl UI {
         crossterm::execute!(
             self.stdout,
             cursor::Hide,
-            event::DisableBracketedPaste,
             terminal::SetSize(self.cols, self.rows),
             terminal::SetTitle(self.title),
             terminal::Clear(terminal::ClearType::All),
@@ -105,9 +101,9 @@ impl UI {
 
         crossterm::execute!(
             self.stdout,
+            cursor::MoveTo(self.cursor.x, self.cursor.y),
             cursor::Show,
             cursor::EnableBlinking,
-            cursor::MoveTo(self.cursor.x, self.cursor.y),
         )?;
 
         Ok(())

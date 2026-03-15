@@ -1,6 +1,6 @@
 use super::ui;
 
-#[derive(Copy, Clone)]
+#[derive(Copy, Clone, Eq, PartialEq)]
 pub enum HardLevel {
     Easy,
     Normal,

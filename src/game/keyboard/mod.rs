@@ -1,12 +1,10 @@
 pub mod key;
 
 use std::error::Error;
-
 use crossterm::{
     terminal,
-    event::Event,
+    event::{self, Event},
 };
-
 use key::Key;
 
 pub fn enable_silent_mod() -> Result<(), Box<dyn Error>> {
@@ -22,7 +20,7 @@ pub fn disable_silent_mod() -> Result<(), Box<dyn Error>> {
 }
 
 pub fn read() -> Result<Key, Box<dyn Error>> {
-    match crossterm::event::read()? {
+    match event::read()? {
         Event::Key(key) if key.code.is_char(' ') => Ok(Key::Space),
         Event::Key(key) if key.code.is_function_key(1) => Ok(Key::F1),
         Event::Key(key) if key.code.is_function_key(2) => Ok(Key::F2),
