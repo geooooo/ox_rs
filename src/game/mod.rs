@@ -8,8 +8,6 @@ mod winner;
 mod step_human_state;
 
 use std::error::Error;
-use std::thread::sleep;
-use std::time::Duration;
 use rand::{self, RngExt};
 use ui::{UI, Point};
 use hard_level::HardLevel;
@@ -48,8 +46,10 @@ impl Game {
         })
     }
 
-    fn delay() {
-        sleep(Duration::from_millis(500));
+    fn delay_and_confirm() -> Result<(), Box<dyn Error>> {
+        keyboard::read()?;
+
+        Ok(())
     }
 
     pub fn start(&mut self) -> Result<(), Box<dyn Error>> {
@@ -105,6 +105,8 @@ impl Game {
                     self.player1_score += 1;
                     self.ui.update_score(self.player1_score, true)?;
 
+                    Self::delay_and_confirm()?;
+
                     self.reset()?;
                 },
                 Winner::Player2 => {
@@ -114,18 +116,16 @@ impl Game {
                     self.player2_score += 1;
                     self.ui.update_score(self.player2_score, false)?;
 
-                    if self.game_mode == GameMode::PvsC {
-                        Self::delay();
-                    }
+                    Self::delay_and_confirm()?;
+
                     self.reset()?;
                 },
                 Winner::Draw => {
                     self.game_count += 1;
                     self.ui.update_game_count(self.game_count)?;
 
-                    if self.game_mode == GameMode::PvsC && !self.is_first_player_step {
-                        Self::delay();
-                    }
+                    Self::delay_and_confirm()?;
+
                     self.reset()?;
                 }
                 Winner::Undefined => (),
@@ -174,19 +174,60 @@ impl Game {
     }
 
     fn step_ai_smart(&mut self) -> (u16, u16) {
-        let mut rng = rand::rng();
-        let mut col: usize;
-        let mut row: usize;
+        let mut best_score = i32::MIN;
+        let mut best_cell = 0usize;
 
-        loop {
-            col = rng.random_range(0..3);
-            row = rng.random_range(0..3);
-            
-            if self.game_field[row * 3 + col] == GameFieldState::Empty {
-                return (col as u16, row as u16);
+        for i in 0..self.game_field.len() {
+            if self.game_field[i] == GameFieldState::Empty {
+                self.game_field[i] = GameFieldState::Player2;
+                let score = self.minimax(false, 0);
+                self.game_field[i] = GameFieldState::Empty;
+
+                if score > best_score {
+                    best_score = score;
+                    best_cell = i;
+                }
             }
         }
+
+        ((best_cell % 3) as u16, (best_cell / 3) as u16)
     }
+
+    fn minimax(&mut self, is_maximizing: bool, depth: i32) -> i32 {
+        match self.find_winner() {
+            Winner::Player2 => return 100 - depth,
+            Winner::Player1 => return -100 + depth,
+            Winner::Draw    => return 0,
+            Winner::Undefined => (),
+        }
+
+        if is_maximizing {
+            let mut best = i32::MIN;
+
+            for i in 0..self.game_field.len() {
+                if self.game_field[i] == GameFieldState::Empty {
+                    self.game_field[i] = GameFieldState::Player2;
+                    best = best.max(self.minimax(false, depth + 1));
+                    self.game_field[i] = GameFieldState::Empty;
+                }
+            }
+
+            best
+        } else {
+            let mut best = i32::MAX;
+
+            for i in 0..self.game_field.len() {
+                if self.game_field[i] == GameFieldState::Empty {
+                    self.game_field[i] = GameFieldState::Player1;
+                    best = best.min(self.minimax(true, depth + 1));
+                    self.game_field[i] = GameFieldState::Empty;
+                }
+            }
+
+            best
+        }
+    }
+    
 
     fn step_human(&mut self) -> Result<StepHumanState, Box<dyn Error>> {
         loop {

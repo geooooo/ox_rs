@@ -269,8 +269,8 @@ impl UI {
         col: u16, 
         row: u16, 
     ) -> Result<(), Box<dyn Error>> {
-        assert!(col <= 3);
-        assert!(row <= 3);
+        assert!(col < 3);
+        assert!(row < 3);
 
         crossterm::execute!(
             self.stdout,
