@@ -7,6 +7,8 @@ mod game_field_state;
 mod winner;
 
 use std::error::Error;
+use std::thread::sleep;
+use std::time::Duration;
 
 use rand::{
     self, 
@@ -51,6 +53,10 @@ impl Game {
             cursor: Point::new(0, 0),
             ui,
         })
+    }
+
+    fn delay() {
+        sleep(Duration::from_millis(500));
     }
 
     pub fn start(&mut self) -> Result<(), Box<dyn Error>> {
@@ -104,6 +110,7 @@ impl Game {
                     self.player1_score += 1;
                     self.ui.update_score(self.player1_score, true)?;
 
+                    Self::delay();
                     self.reset()?;
                 },
                 Winner::Player2 => {
@@ -113,12 +120,14 @@ impl Game {
                     self.player2_score += 1;
                     self.ui.update_score(self.player2_score, false)?;
 
+                    Self::delay();
                     self.reset()?;
                 },
                 Winner::Draw => {
                     self.game_count += 1;
                     self.ui.update_game_count(self.game_count)?;
 
+                    Self::delay();
                     self.reset()?;
                 }
                 Winner::Undefined => (),
@@ -237,6 +246,8 @@ impl Game {
     }
 
     fn reset(&mut self) -> Result<(), Box<dyn Error>> {
+        self.ui.hide_cursor()?;
+
         self.game_field = [GameFieldState::Empty; 3*3];
         self.ui.clear_game_field()?;
 
@@ -245,6 +256,8 @@ impl Game {
         } else {
             self.ui.hide_hard_level()?;
         }
+
+        self.ui.show_cursor()?;
 
         Ok(())
     }
@@ -256,6 +269,58 @@ impl Game {
     }
 
     fn find_winner(&self) -> Winner {
+        // horizontal
+        for row in 0..3 {
+            let line = &self.game_field[(row * 3)..(row * 3 + 3)];
+            if line[0] == line[1] && line[1] == line[2] {
+                match line[0] {
+                    GameFieldState::Player1 => return Winner::Player1,
+                    GameFieldState::Player2 => return Winner::Player2,
+                    _ => (),
+                }
+            }
+        }
+
+        // vertical
+        for col in 0..3 {
+            let mut line = [GameFieldState::Empty; 3];
+            for row in 0..3 {
+                line[row] = self.game_field[row * 3 + col];
+            }
+            if line[0] == line[1] && line[1] == line[2] {
+                match line[0] {
+                    GameFieldState::Player1 => return Winner::Player1,
+                    GameFieldState::Player2 => return Winner::Player2,
+                    _ => (),
+                }
+            }
+        }
+
+        // main diagonal
+        let (x, y, z) = (&self.game_field[0], &self.game_field[4], &self.game_field[8]);
+        if x == y && y == z {
+            match *x {
+                GameFieldState::Player1 => return Winner::Player1,
+                GameFieldState::Player2 => return Winner::Player2,
+                _ => (),
+            }
+        }
+
+        // secodary diagonal
+        let (x, y, z) = (&self.game_field[2], &self.game_field[4], &self.game_field[6]);
+        if x == y && y == z {
+            match *x {
+                GameFieldState::Player1 => return Winner::Player1,
+                GameFieldState::Player2 => return Winner::Player2,
+                _ => (),
+            }
+        }
+
+        // fullfill
+        if self.game_field.iter().all(|state| *state != GameFieldState::Empty) {
+            return Winner::Draw;
+        }
+
         Winner::Undefined
     }
 }

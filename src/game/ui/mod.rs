@@ -113,6 +113,26 @@ impl UI {
         Ok(())
     }
 
+    pub fn show_cursor(&mut self) -> Result<(), Box<dyn Error>> {    
+        crossterm::execute!(
+            self.stdout, 
+            cursor::EnableBlinking,
+            cursor::Show,
+        )?;
+
+        Ok(())
+    }
+
+    pub fn hide_cursor(&mut self) -> Result<(), Box<dyn Error>> {    
+        crossterm::execute!(
+            self.stdout, 
+            cursor::DisableBlinking,
+            cursor::Hide,
+        )?;
+
+        Ok(())
+    }
+
     pub fn move_cursor_up(&mut self) -> Result<u16, Box<dyn Error>> {
         self.cursor.y -= 2;
         if self.cursor.y < self.cursor_bounds.lt.y {
