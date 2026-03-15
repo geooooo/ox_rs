@@ -1,5 +1,7 @@
 mod strings;
 mod colors;
+mod point;
+mod bounds;
 
 use std::io;
 use std::error::Error;
@@ -8,10 +10,20 @@ use const_format::concatcp;
 use crossterm::{
     terminal,
     cursor,
+    event,
     style::{
         self,
         Stylize,
     },
+};
+
+use bounds::Bounds;
+use super::keyboard;
+pub use point::Point;
+pub use strings::{
+    EASY_TEXT,
+    NORMAL_TEXT,
+    HARD_TEXT,
 };
 
 pub struct UI {
@@ -19,33 +31,55 @@ pub struct UI {
     stdout: io::Stdout,
     cols: u16,
     rows: u16,
+    cursor: Point,
+    cursor_bounds: Bounds,
 }
 
 impl UI {
-    const COLS: u16 = 80;
-    const ROWS: u16 = 25;
+    const MIN_COLS: u16 = 40;
+    const MIN_ROWS: u16 = 10;
 
     pub fn new() -> Result<Self, Box<dyn Error>> {
-        // TODO: bug with rows in VSCode intregrated terminal 
-        let (mut cols, mut rows) = terminal::size()?;
-
-        if cols < Self::COLS {
-            cols = Self::COLS;
-        }
-        if rows < Self::ROWS {
-            rows = Self::ROWS;
+        let (cols, rows) = terminal::size()?;
+        if cols < Self::MIN_COLS || rows < Self::MIN_ROWS {
+            return Err(Box::from(format!("Minimal terminal size is {}x{}", Self::MIN_COLS, Self::MIN_ROWS)));
         }
 
-        let mut instance = UI {
+        Ok(UI {
             cols,
             rows,
             title: strings::OX_BY_RUST_TEXT,
             stdout: io::stdout(),
-        };
+            cursor: Point::new(
+            (cols / 2) - (strings::GAME_FIELD.len() as u16 / 2),
+            (rows / 2) - (strings::GAME_FIELD.len() as u16 / 2),
+            ),
+            cursor_bounds: Bounds::new(
+                Point::new(
+                (cols / 2) - (strings::GAME_FIELD.len() as u16 / 2),
+                (rows / 2) - (strings::GAME_FIELD.len() as u16 / 2),
+                ),
+                Point::new(
+                (cols / 2) + (strings::GAME_FIELD.len() as u16 / 2),
+                (rows / 2) + (strings::GAME_FIELD.len() as u16 / 2),
+                ),
+            ),
+        })
+    }
 
-        instance.init()?;
+    pub fn init(&mut self) -> Result<(), Box<dyn Error>> {    
+        keyboard::enable_silent_mod()?;
 
-        Ok(instance)
+        crossterm::execute!(
+            self.stdout,
+            cursor::Hide,
+            event::DisableBracketedPaste,
+            terminal::SetSize(self.cols, self.rows),
+            terminal::SetTitle(self.title),
+            terminal::Clear(terminal::ClearType::All),
+        )?;
+
+        Ok(())
     }
 
     pub fn render_start_page(&mut self) -> Result<(), Box<dyn Error>> {
@@ -55,15 +89,100 @@ impl UI {
         Ok(())
     }
 
-    pub fn render_game_page(&mut self, is_first_player: bool) -> Result<(), Box<dyn Error>> {
+    pub fn render_game_page(
+        &mut self, 
+        hard_level: &str,
+        is_first_player_step: bool, 
+        is_game_with_ai: bool, 
+    ) -> Result<(), Box<dyn Error>> {
         self.render_scores()?;
-        self.render_next_player(is_first_player)?;
+        self.render_next_player(is_first_player_step)?;
         self.render_game_field()?;
+
+        if is_game_with_ai {
+            self.render_hard_level(hard_level)?;
+        }
+
+        crossterm::execute!(
+            self.stdout,
+            cursor::Show,
+            cursor::EnableBlinking,
+            cursor::MoveTo(self.cursor.x, self.cursor.y),
+        )?;
 
         Ok(())
     }
 
-    // TODO: Potentintial ui problem with line overflow of games count
+    pub fn move_cursor_up(&mut self) -> Result<u16, Box<dyn Error>> {
+        self.cursor.y -= 2;
+        if self.cursor.y < self.cursor_bounds.lt.y {
+            self.cursor.y = self.cursor_bounds.rb.y;
+        }
+
+        crossterm::execute!(
+            self.stdout,
+            cursor::MoveTo(self.cursor.x, self.cursor.y),
+        )?;
+
+        Ok((self.cursor.y - self.cursor_bounds.lt.y) / 2)
+    }
+
+    pub fn move_cursor_down(&mut self) -> Result<u16, Box<dyn Error>> { 
+        self.cursor.y += 2;
+        if self.cursor.y > self.cursor_bounds.rb.y {
+            self.cursor.y = self.cursor_bounds.lt.y;
+        }
+
+        crossterm::execute!(
+            self.stdout,
+            cursor::MoveTo(self.cursor.x, self.cursor.y),
+        )?;
+
+        Ok((self.cursor.y - self.cursor_bounds.lt.y) / 2)
+    }
+
+    pub fn move_cursor_left(&mut self) -> Result<u16, Box<dyn Error>> { 
+        self.cursor.x -= 2;
+        if self.cursor.x < self.cursor_bounds.lt.x {
+            self.cursor.x = self.cursor_bounds.rb.x;
+        }
+
+        crossterm::execute!(
+            self.stdout,
+            cursor::MoveTo(self.cursor.x, self.cursor.y),
+        )?;
+
+        Ok((self.cursor.x - self.cursor_bounds.lt.x) / 2)
+    }
+
+    pub fn move_cursor_right(&mut self) -> Result<u16, Box<dyn Error>> { 
+        self.cursor.x += 2;
+        if self.cursor.x > self.cursor_bounds.rb.x {
+            self.cursor.x = self.cursor_bounds.lt.x;
+        }
+
+        crossterm::execute!(
+            self.stdout,
+            cursor::MoveTo(self.cursor.x, self.cursor.y),
+        )?;
+
+        Ok((self.cursor.x - self.cursor_bounds.lt.x) / 2)
+    }
+
+    pub fn hide_hard_level(&mut self) -> Result<(), Box<dyn Error>> {
+        crossterm::execute!(
+            self.stdout,
+            cursor::MoveTo(0, self.rows - 1),
+            terminal::Clear(terminal::ClearType::CurrentLine),
+        )?;
+
+       Ok(())
+    }
+
+    pub fn show_hard_level(&mut self, hard_level: &str) -> Result<(), Box<dyn Error>> {
+        self.render_hard_level(hard_level)
+    }
+
     pub fn update_game_count(&mut self, count: u8) -> Result<(), Box<dyn Error>> {
         crossterm::execute!(
             self.stdout,
@@ -79,8 +198,7 @@ impl UI {
         Ok(())
     }
 
-    // TODO: Potentintial ui problem with line overflow of players score
-    pub fn update_score(&mut self, is_first_player: bool, score: u8) -> Result<(), Box<dyn Error>> {
+    pub fn update_score(&mut self, score: u8, is_first_player: bool) -> Result<(), Box<dyn Error>> {
         crossterm::execute!(
             self.stdout,
             cursor::MoveTo(
@@ -95,26 +213,28 @@ impl UI {
         Ok(())
     }
 
-    pub fn update_next_player(&mut self, is_first_player: bool) -> Result<(), Box<dyn Error>> {
-        self.render_next_player(is_first_player)
+    pub fn update_next_player(&mut self, is_first_player_step: bool) -> Result<(), Box<dyn Error>> {
+        self.render_next_player(is_first_player_step)?;
+
+        crossterm::execute!(
+            self.stdout,
+            cursor::MoveTo(self.cursor.x, self.cursor.y), 
+        )?;
+
+        Ok(())
     }
 
     pub fn clear_game_field(&mut self) -> Result<(), Box<dyn Error>> {
         self.render_game_field()
     }
 
-    pub fn mark_player_step(&mut self, is_first_player: bool, col: u16, row: u16) -> Result<(), Box<dyn Error>> {
-        assert!(col <= 3);
-        assert!(row <= 3);
-
-        let col_start = (self.cols / 2) - (strings::GAME_FIELD.len() as u16 / 2);
-        let row_start = (self.rows / 2) - (strings::GAME_FIELD.len() as u16 / 2);
-        let col = col_start + col * 2;
-        let row = row_start + row * 2;
-        
+    pub fn mark_human_step(
+        &mut self, 
+        is_first_player: bool,
+    ) -> Result<(), Box<dyn Error>> {
         crossterm::execute!(
             self.stdout,
-            cursor::MoveTo(col, row), 
+            cursor::MoveTo(self.cursor.x, self.cursor.y), 
             style::PrintStyledContent(
                 if is_first_player { 
                     strings::PLAYER1_MARKER.with(colors::FIELD)
@@ -122,20 +242,29 @@ impl UI {
                     strings::PLAYER2_MARKER.with(colors::FIELD)
                 }
             ),
+            cursor::MoveTo(self.cursor.x, self.cursor.y),
         )?;
         
         Ok(())
     }
 
-    fn init(&mut self) -> Result<(), Box<dyn Error>> {
+    fn mark_ai_step(
+        &mut self, 
+        col: u16, 
+        row: u16, 
+    ) -> Result<(), Box<dyn Error>> {
+        assert!(col <= 3);
+        assert!(row <= 3);
+
         crossterm::execute!(
             self.stdout,
-            cursor::Hide,
-            terminal::SetTitle(self.title),
-            terminal::SetSize(self.cols, self.rows),
-            terminal::Clear(terminal::ClearType::All),
+            cursor::MoveTo(
+                self.cursor_bounds.lt.x + col * 2,
+                self.cursor_bounds.lt.y + row * 2,
+            ), 
+            style::PrintStyledContent(strings::PLAYER2_MARKER.with(colors::FIELD)),
         )?;
-
+        
         Ok(())
     }
 
@@ -225,7 +354,7 @@ impl UI {
             self.stdout,
             cursor::MoveTo(0, self.rows - 3),
             style::PrintStyledContent(
-                strings::ENTER_TEXT
+                strings::SPACE_TEXT
                     .with(colors::PRIMARY)
                     .attribute(style::Attribute::Bold)
             ),
@@ -238,7 +367,7 @@ impl UI {
             self.stdout,
             cursor::MoveTo(0, self.rows - 2),
             style::PrintStyledContent(
-                strings::PAGEUP_TEXT
+                strings::U_TEXT
                     .with(colors::PRIMARY)
                     .attribute(style::Attribute::Bold)
             ),
@@ -251,7 +380,7 @@ impl UI {
             self.stdout,
             cursor::MoveTo(0, self.rows - 1),
             style::PrintStyledContent(
-                strings::PAGEDOWN_TEXT
+                strings::D_TEXT
                     .with(colors::PRIMARY)
                     .attribute(style::Attribute::Bold)
             ),
@@ -352,16 +481,14 @@ impl UI {
     }
 
     fn render_game_field(&mut self) -> Result<(), Box<dyn Error>> {
-        let col = (self.cols / 2) - (strings::GAME_FIELD.len() as u16 / 2);
-
         for row in 0..strings::GAME_FIELD.len() {
             let field_line = strings::GAME_FIELD[row];
 
             crossterm::execute!(
                 self.stdout,
                 cursor::MoveTo(
-                    col, 
-                    (self.rows / 2) - (strings::GAME_FIELD.len() as u16 / 2) + row as u16,
+                    self.cursor_bounds.lt.x, 
+                    self.cursor_bounds.lt.y + row as u16,
                 ),
                 style::PrintStyledContent(
                     field_line.with(colors::FIELD)
@@ -371,12 +498,34 @@ impl UI {
         
         Ok(())
     }
+
+    fn render_hard_level(&mut self, hard_level: &str) -> Result<(), Box<dyn Error>> {
+        crossterm::execute!(
+            self.stdout,
+            cursor::MoveTo(
+                self.cols / 2 - 
+                    (strings::COMPUTER_LEVEL_TEXT.len() + hard_level.len()) as u16 / 2, 
+                self.rows - 1,
+            ),
+            style::PrintStyledContent(
+                strings::COMPUTER_LEVEL_TEXT.with(colors::SECONDARY)
+            ),
+            style::PrintStyledContent(
+                hard_level.with(colors::PRIMARY)
+            ),
+        )?;
+
+       Ok(())
+    }
 }
 
 impl Drop for UI {
     fn drop(&mut self) {
+        let _ = keyboard::disable_silent_mod();
+
         let _ = crossterm::execute!(
             self.stdout, 
+            terminal::SetTitle(""),
             cursor::MoveTo(0, 0),
             terminal::Clear(terminal::ClearType::All),
             cursor::Show,

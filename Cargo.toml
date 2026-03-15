@@ -6,3 +6,4 @@ edition = "2024"
 [dependencies]
 crossterm = "0.29.0"
 const_format = "0.2.31"
+rand = "0.10.0"

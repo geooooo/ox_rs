@@ -15,13 +15,13 @@ pub const SWITCH_GAME_MODE_TEXT: &str = "Switch game mode ";
 pub const OR_TEXT: &str = " or ";
 pub const DOT3_TEXT: &str = "...";
 
-pub const ENTER_TEXT: &str = "Enter";
+pub const SPACE_TEXT: &str = "Space";
 pub const SET_POINT_TEXT: &str = " - set point";
 
-pub const PAGEUP_TEXT: &str = "PageUp";
+pub const U_TEXT: &str = "U";
 pub const UP_LEVEL_TEXT: &str = " - up level";
 
-pub const PAGEDOWN_TEXT: &str = "PageDown";
+pub const D_TEXT: &str = "D";
 pub const DOWN_LEVEL_TEXT: &str = " - down level";
 
 pub const MOVE_CURSOR_TEXT: &str = "Move cursor";
@@ -35,6 +35,11 @@ pub const PLAYER1_WITH_SEP_TEXT: &str = concatcp!(PLAYER1_TEXT, ": ");
 pub const PLAYER2_WITH_SEP_TEXT: &str = concatcp!(PLAYER2_TEXT, ": ");
 pub const PLAYER1_STEP_TEXT: &str = concatcp!(PLAYER1_MARKER, " -> ", PLAYER1_TEXT);
 pub const PLAYER2_STEP_TEXT: &str = concatcp!(PLAYER2_MARKER, " -> ", PLAYER2_TEXT);
+
+pub const COMPUTER_LEVEL_TEXT: &str = "Computer level - ";
+pub const EASY_TEXT: &str = "EASY  ";
+pub const NORMAL_TEXT: &str = "NORMAL";
+pub const HARD_TEXT: &str = "HARD  ";
 
 pub const PLAYER1_MARKER: &str = "O";
 pub const PLAYER2_MARKER: &str = "X";
